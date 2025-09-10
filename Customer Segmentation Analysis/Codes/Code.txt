@@ -1,0 +1,189 @@
+"""
+Customer Segmentation Final Notebook (Customer_Segmentation_5.ipynb)
+
+This notebook/script performs the full customer segmentation analysis using the cleaned CSVs
+from the Outputs folder.
+
+Required libraries:
+    pip install pandas numpy matplotlib seaborn scikit-learn
+
+Outputs generated:
+- Outputs/customers_with_clusters.csv
+- Outputs/cluster_profiles.csv
+- Outputs/elbow.png
+- Outputs/silhouette.png
+- Outputs/pca_clusters.png
+"""
+
+import os
+import warnings
+warnings.filterwarnings('ignore')
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.preprocessing import StandardScaler
+from sklearn.decomposition import PCA
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
+
+# ----------------------------
+# Paths
+TRANSACTION_CSV = 'Outputs/Transactions_Cleaned.csv'
+DEMOGRAPHIC_CSV = 'Outputs/CustomerDemographic_Cleaned.csv'
+ADDRESS_CSV = 'Outputs/CustomerAddress_Cleaned.csv'
+NEW_CUSTOMERS_CSV = 'Outputs/NewCustomerList_Cleaned.csv'
+OUTPUT_DIR = 'Outputs'
+
+# ----------------------------
+# Load data
+print("Loading cleaned CSV files...")
+transactions = pd.read_csv(TRANSACTION_CSV)
+demo = pd.read_csv(DEMOGRAPHIC_CSV)
+addr = pd.read_csv(ADDRESS_CSV)
+new_customers = pd.read_csv(NEW_CUSTOMERS_CSV)
+
+print("Shapes:", transactions.shape, demo.shape, addr.shape, new_customers.shape)
+
+# ----------------------------
+# Ensure CustomerID column exists consistently
+for df in [transactions, demo, addr, new_customers]:
+    if 'customer_id' not in df.columns:
+        raise ValueError("CustomerID column is missing in one of the files.")
+
+# ----------------------------
+# Aggregate transaction data (RFM features)
+transactions['TransactionDate'] = pd.to_datetime(transactions['TransactionDate'], errors='coerce')
+reference_date = transactions['TransactionDate'].max() + pd.Timedelta(days=1)
+
+rfm = transactions.groupby('CustomerID').agg(
+    frequency=('TransactionID', 'count'),
+    monetary=('Amount', 'sum'),
+    avg_order=('Amount', 'mean'),
+    last_purchase=('TransactionDate', 'max')
+).reset_index()
+
+rfm['recency_days'] = (reference_date - rfm['last_purchase']).dt.days
+
+print("Aggregated transactions shape:", rfm.shape)
+
+# ----------------------------
+# Merge with demographics, address, and new customers
+merged = rfm.merge(demo, on='CustomerID', how='left')
+merged = merged.merge(addr, on='CustomerID', how='left')
+merged = merged.merge(new_customers[['CustomerID']], on='CustomerID', how='left', indicator='is_new')
+merged['IsNewCustomer'] = np.where(merged['is_new'] == 'both', True, False)
+merged.drop(columns=['is_new'], inplace=True)
+
+# ----------------------------
+# Feature engineering
+# Assume Age is already cleaned in demographics
+demo_age_col = 'Age' if 'Age' in merged.columns else None
+if demo_age_col is None:
+    merged['Age'] = np.nan
+
+# Handle Gender
+gender_col = 'Gender' if 'Gender' in merged.columns else None
+if gender_col is None:
+    merged['Gender'] = 'Unknown'
+
+# Handle City
+city_col = 'City' if 'City' in merged.columns else None
+if city_col is None:
+    merged['City'] = 'Unknown'
+
+# ----------------------------
+# Prepare features for clustering
+features = ['recency_days', 'frequency', 'monetary', 'avg_order', 'Age']
+merged[features] = merged[features].fillna(0)
+
+# Encode categorical variables (Gender, City)
+merged['City_top'] = merged['City'].apply(lambda x: x if x in merged['City'].value_counts().nlargest(10).index else 'Other')
+merged = pd.get_dummies(merged, columns=['Gender', 'City_top'], prefix=['Gender', 'City'])
+
+feature_cols = features + [c for c in merged.columns if c.startswith('Gender_') or c.startswith('City_')]
+
+# Scale features
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(merged[feature_cols])
+
+# PCA for visualization
+pca = PCA(n_components=2, random_state=42)
+X_pca = pca.fit_transform(X_scaled)
+merged['pca1'] = X_pca[:, 0]
+merged['pca2'] = X_pca[:, 1]
+
+# ----------------------------
+# Find optimal number of clusters
+range_n = range(2, 11)
+inertias = []
+sil_scores = []
+for k in range_n:
+    km = KMeans(n_clusters=k, random_state=42, n_init=10)
+    labels = km.fit_predict(X_scaled)
+    inertias.append(km.inertia_)
+    sil_scores.append(silhouette_score(X_scaled, labels))
+
+# Plot elbow
+plt.figure(figsize=(6,4))
+plt.plot(list(range_n), inertias, marker='o')
+plt.xlabel('k')
+plt.ylabel('Inertia')
+plt.title('Elbow Method')
+plt.grid(True)
+plt.savefig(os.path.join(OUTPUT_DIR, 'elbow.png'))
+plt.close()
+
+# Plot silhouette
+plt.figure(figsize=(6,4))
+plt.plot(list(range_n), sil_scores, marker='o')
+plt.xlabel('k')
+plt.ylabel('Silhouette Score')
+plt.title('Silhouette Score by k')
+plt.grid(True)
+plt.savefig(os.path.join(OUTPUT_DIR, 'silhouette.png'))
+plt.close()
+
+# Choose best k by silhouette
+best_k = range_n[np.argmax(sil_scores)]
+print("Best k suggested:", best_k)
+
+# ----------------------------
+# Final KMeans clustering
+kmeans = KMeans(n_clusters=best_k, random_state=42, n_init=20)
+merged['cluster'] = kmeans.fit_predict(X_scaled)
+
+# Plot clusters with PCA
+plt.figure(figsize=(8,6))
+sns.scatterplot(data=merged, x='pca1', y='pca2', hue='cluster', palette='tab10')
+plt.title(f'Customer Segmentation (k={best_k})')
+plt.savefig(os.path.join(OUTPUT_DIR, 'pca_clusters.png'))
+plt.close()
+
+# ----------------------------
+# Cluster profiling
+cluster_summary = merged.groupby('cluster').agg(
+    customer_count=('CustomerID', 'count'),
+    avg_monetary=('monetary', 'mean'),
+    avg_freq=('frequency', 'mean'),
+    avg_recency_days=('recency_days', 'mean'),
+    avg_age=('Age', 'mean'),
+    pct_new=('IsNewCustomer', lambda x: 100 * x.sum() / x.count())
+).reset_index()
+
+# Top cities per cluster
+top_cities = merged.groupby(['cluster', 'City']).size().reset_index(name='count')
+city_top3 = top_cities.sort_values(['cluster', 'count'], ascending=[True, False]).groupby('cluster').head(3)
+cluster_summary['top_cities'] = cluster_summary['cluster'].apply(lambda cl: ', '.join(city_top3[city_top3['cluster']==cl]['City'].tolist()))
+
+# Save outputs
+merged.to_csv(os.path.join(OUTPUT_DIR, 'customers_with_clusters.csv'), index=False)
+cluster_summary.to_csv(os.path.join(OUTPUT_DIR, 'cluster_profiles.csv'), index=False)
+
+# ----------------------------
+# Print summary
+print("\nCluster Profiles:")
+print(cluster_summary)
+
+print("\nAll results saved in Outputs folder.")

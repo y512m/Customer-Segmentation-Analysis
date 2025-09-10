@@ -1,0 +1,38 @@
+Dear Yousef ,
+Perform a comprehensive customer segmentation analysis to identify distinct customer groups and provide actionable insights for marketing strategies.
+Dataset Overview:
+•	The dataset contains multiple sheets:
+•	Transaction – Records of customer transactions
+•	New Customer List – List of new customers
+•	Customer Demographic – Demographic information of customers
+•	Customer Address – Address and location information
+
+⸻
+
+Task Steps:
+•	Understand the Data
+               •             Explore each sheet and understand the columns.
+               •             Check for missing or inconsistent data.
+•	Exploratory Data Analysis (EDA)
+               •             Analyze distribution and patterns in each sheet.
+               •             Identify relationships between demographic, transactional, and address information.
+•	Data Preparation
+               •             Combine or link sheets if necessary for segmentation.
+               •             Ensure all relevant features are ready for clustering.
+•	Customer Segmentation
+               •             Segment customers into meaningful groups.
+               •             Determine the optimal number of segments.
+•	Analysis of Segments
+               •             Describe the characteristics of each segment using demographics, transactions, and location.
+               •             Provide insights on customer behavior and potential strategies.
+•	Reporting and Recommendations
+               •             Document findings clearly in a report.
+               •             Provide actionable recommendations based on customer segments.
+
+
+Deliverables:
+               •             A labeled dataset with customer segments.
+               •             Visualizations showing distribution and characteristics of each segment.
+               •             A detailed report with insights and recommendations and all the code 
+•	Each data analysis be in separated code file 
+

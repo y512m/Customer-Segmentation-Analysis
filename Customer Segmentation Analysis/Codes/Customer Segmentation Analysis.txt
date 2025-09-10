@@ -1,0 +1,25 @@
+Customer Segmentation Analysis
+	-------> Codes
+		------->Raw_data.xlsx
+		------->Transactions_1.ipynb
+		------->Cust_Demo_2.ipynb
+		------->Cust_Add_3.ipynb
+		------->New_Cust_4.ipynb
+		------->Outputs
+			------->Transactions_Cleaned.csv transaction_id	product_id,customer_id,transaction_date	online_order,order_status,brand,product_line								product_class,product_size,list_price,standard_cost,product_first_sold_date,Profit
+	
+			------->CustomerDemographic_Cleaned.csv customer_id,first_name,last_name,gender,past_3_years_bike_related_purchases,DOB,job_title								job_industry_category,wealth_segment,deceased_indicator,owns_car,tenure,Age
+
+
+			------->CustomerAddress_Cleaned.csv customer_id ,address,postcodstate,country,property_valuation demo 
+
+
+
+
+			------->NewCustomerList_Cleaned.csv first_name	last_name,gender,past_3_years_bike_related_purchases,DOB,job_title,job_industry_category,wealth_segment						deceased_indicator,owns_car,tenure,address,postcode,state,country,property_valuation,Rank,Value	,Age,Age Group
+
+
+
+
+
+
